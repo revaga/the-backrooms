@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>the backrooms</title>
+<meta name="claude:search" content="A simple website that finds empty classrooms on the UC Santa Cruz campus. Type or pick a building, choose a day and time, and it lists which rooms are free and for how long, which are in use and by what class, and free rooms in nearby buildings. Clean light page with green free-room lists that also works as a mobile site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#141615);--card:light-dark(#fff,#1d201f);--ink:light-dark(#1b1d1c,#ecebe6);--mute:light-dark(#55595a,#a9adab);--line:light-dark(#e2e0d9,#2f3331);--rule:light-dark(#ecebe6,#2a2e2c);--field:light-dark(#c9c6bc,#4a4f4c);--free:light-dark(#eaf5ee,#14281d);--freeline:light-dark(#b5d9c2,#2c5a3f);--freerule:light-dark(#cfe6d7,#24452f);--freeink:light-dark(#155232,#8fd4aa);--dot:light-dark(#1d7a4c,#4cbb7f);--chip:light-dark(#1b1d1c,#ecebe6);--chipink:light-dark(#fff,#141615)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+button,input,select{font:inherit;color:var(--ink)}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--dot);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:860px;margin:0 auto;padding:48px 24px 64px;display:flex;flex-direction:column;gap:32px}
+h1{margin:0;font-size:44px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.search{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:20px}
+.field{display:flex;flex-direction:column;gap:8px}
+label{font-size:14px;font-weight:600}
+.field input,.field select{height:48px;padding:0 14px;border:1px solid var(--field);border-radius:10px;background:var(--card);font-size:16px;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--field);background:var(--card);font-size:14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--chip);border-color:var(--chip);color:var(--chipink)}
+.also{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.also button{border:0;background:none;padding:6px 2px;min-height:32px;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.row2{display:flex;flex-wrap:wrap;gap:16px}
+.row2 .field{flex:1 1 160px}
+.timehead{display:flex;justify-content:space-between;align-items:center;gap:8px;height:21px}
+.now{min-height:44px;margin:-12px -8px;padding:0 8px;border:0;background:none;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+</style>
+<div class="wrap">
+<header><h1>the backrooms</h1></header>
+
+<section class="search" aria-label="Search">
+  <div class="field">
+    <label for="building">Building</label>
+    <input id="building" type="text" list="building-options" autocomplete="off" placeholder="Type a building, e.g. soc sci 2">
+    <datalist id="building-options"></datalist>
+    <div class="also" id="also" hidden></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="row2">
+    <div class="field">
+      <label for="day">Day</label>
+      <select id="day"><option>Monday</option><option>Tuesday</option><option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option></select>
+    </div>
+    <div class="field">
+      <div class="timehead"><label for="time">Time</label><button type="button" class="now" id="now">Use right now</button></div>
+      <input id="time" type="text" autocomplete="off" placeholder="e.g. 2:30 pm">
+    </div>
+  </div>
+</section>
+
+<style>
+.results{display:flex;flex-direction:column;gap:16px}
+h2{margin:0;font-size:26px;font-weight:700;line-height:1.2}
+.note{margin:0;padding:12px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--mute);font-size:15px}
+.group{display:flex;flex-direction:column;gap:8px}
+h3{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:999px;background:var(--dot);flex:none}
+.list{border-radius:16px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.list.free{background:var(--free);border-color:var(--freeline)}
+.r{display:flex;align-items:baseline;gap:16px;padding:14px 20px;border-top:1px solid var(--rule)}
+.free .r{border-top-color:var(--freerule)}
+.r:first-child{border-top:0}
+.r .num{flex:0 0 64px;font-size:20px;font-weight:700;color:var(--mute)}
+.free .r .num{color:var(--freeink)}
+.r .main{flex:1 1 auto;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.free .r .main{color:var(--ink);white-space:normal}
+.r .side{flex:0 0 auto;font-size:14px;font-weight:500}
+.empty{margin:0;padding:20px;color:var(--mute)}
+@media(max-width:520px){.wrap{padding:32px 16px 48px}h1{font-size:36px}.search{padding:20px}.r{padding:14px 16px;gap:12px}.r .num{flex-basis:52px}.busy .r{flex-wrap:wrap}.busy .r .main{order:3;flex-basis:100%;white-space:normal;padding-left:64px;margin-top:-4px;font-size:15px}}
+</style>
+<section class="results" aria-label="Results">
+  <h2 id="title">Loading the schedule…</h2>
+  <p class="note" id="termnote" hidden></p>
+  <div class="group">
+    <h3 style="color:var(--freeink)"><span class="dot" aria-hidden="true"></span><span id="freehead">Free</span></h3>
+    <div class="list free" id="free"></div>
+  </div>
+  <div class="group">
+    <h3 style="color:var(--mute)" id="busyhead">In use</h3>
+    <div class="list busy" id="busy"></div>
+  </div>
+</section>
+
+<style>
+.nearhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px 24px}
+.nearhead h2{display:flex;align-items:center;gap:10px}
+.nearhead .field{flex:0 1 240px}
+.n{display:flex;flex-direction:column;gap:2px;padding:14px 20px;border-top:1px solid var(--freerule)}
+.n:first-child{border-top:0}
+.n b{font-family:"Space Grotesk",Inter,sans-serif;font-size:18px;color:var(--freeink)}
+.n span{color:var(--mute);font-size:14px}
+.n button{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line);padding-top:20px;display:flex;flex-direction:column;gap:4px}
+</style>
+<section aria-label="Nearby" style="display:flex;flex-direction:column;gap:16px">
+  <div class="nearhead">
+    <h2><span class="dot" aria-hidden="true" style="width:12px;height:12px"></span>Free nearby</h2>
+    <div class="field">
+      <label for="area">I'm near</label>
+      <select id="area">
+        <option value="socsci">Social Sciences</option><option value="science">Science Hill</option><option value="engineering">Baskin Engineering</option><option value="central">McHenry &amp; Humanities</option><option value="arts">Arts area</option><option value="cowell">Cowell</option><option value="stevenson">Stevenson</option><option value="crown">Crown</option><option value="merrill">Merrill</option><option value="porter">Porter</option><option value="kresge">Kresge</option><option value="oakes">Oakes</option><option value="carson">Rachel Carson</option><option value="nine">College Nine</option><option value="jrl">John R. Lewis</option>
+      </select>
+    </div>
+  </div>
+  <div class="list free" id="near"></div>
+</section>
+
+<footer>
+  <span>Note: "Free" means no class is scheduled there, but still might be busy</span>
+  <span id="source"></span>
+</footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const AREA_NAMES = {};
+for (const o of $('area').options) AREA_NAMES[o.value] = o.textContent;
+
+const D = window.FREEROOMS;
+if (!D || !D.terms || !D.terms.length) {
+  $('title').textContent = 'No schedule found';
+  $('termnote').hidden = false;
+  $('termnote').textContent = 'data.js is missing. Run "python build_site.py" in the freeroomsfinder folder, then reload.';
+} else {
+
+// ---- term: the one running today, else the next to start, else the latest
+const pad = (n) => String(n).padStart(2, '0');
+const isoToday = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const today = isoToday();
+const T = D.terms.find((t) => t.start <= today && today <= t.end)
+  || D.terms.filter((t) => t.start > today).sort((a, b) => a.start < b.start ? -1 : 1)[0]
+  || D.terms[D.terms.length - 1];
+const B = T.buildings;
+const byBuilding = B.map(() => []);
+for (const m of T.meetings) byBuilding[m[0]].push(m);   // [building, room, dayMask, start, end, course]
+
+// ---- time helpers
+const fmt = (min) => { const h = Math.floor(min / 60), m = min % 60; return ((h + 11) % 12 + 1) + ':' + pad(m) + (h < 12 ? ' am' : ' pm'); };
+const dur = (min) => { const h = Math.floor(min / 60), m = min % 60; return h ? h + 'h ' + pad(m) + 'm' : m + 'm'; };
+const parseTime = (s) => {
+  const m = String(s).trim().toLowerCase().match(/^(\d{1,2})(?::?(\d{2}))?\s*(a|p)?\.?\s*m?\.?$/);
+  if (!m) return null;
+  let h = +m[1]; const mi = m[2] ? +m[2] : 0;
+  if (mi > 59) return null;
+  if (m[3]) { if (h < 1 || h > 12) return null; h = (h % 12) + (m[3] === 'p' ? 12 : 0); }
+  else { if (h > 23) return null; if (h >= 1 && h <= 7) h += 12; }   // "3" means 3 pm on campus
+  return h * 60 + mi;
+};
+const longDate = (iso) => { const [y, mo, d] = iso.split('-').map(Number); return new Date(y, mo - 1, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }); };
+
+// ---- building name matching (same rules as findroom.py)
+const ALIAS = { ta: ['theater', 'arts'], isb: ['interdisciplinary', 'sciences', 'building'] };
+const tokens = (s) => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/&/g, ' and ').toLowerCase()
+  .match(/[a-z]+|\d+/g)?.flatMap((t) => ALIAS[t] || [t]) || [];
+const subseq = (a, b) => { let i = 0; for (const c of b) if (c === a[i]) i++; return i === a.length; };
+const tokMatch = (q, b) => {
+  if (/^\d+$/.test(q) || /^\d+$/.test(b)) return q === b;
+  if (q === 'and' || b === 'and') return q === b;
+  return q[0] === b[0] && (b.startsWith(q) || q.startsWith(b) || subseq(b, q) || subseq(q, b));
+};
+const matches = (query, name) => {
+  const q = tokens(query).filter((t) => !['and', 'of', 'the'].includes(t));
+  const b = tokens(name);
+  if (!q.length) return false;
+  let i = 0; const hits = [];
+  for (const qt of q) { while (i < b.length && !tokMatch(qt, b[i])) i++; if (i === b.length) return false; hits.push(b[i++]); }
+  if (hits.every((h) => h.length === 1 && !/\d/.test(h))) return false;
+  const qn = q.filter((t) => /^\d+$/.test(t)).join(), bn = b.filter((t) => /^\d+$/.test(t)).join();
+  return !qn || qn === bn;
+};
+const find = (text) => {
+  const s = text.trim().toLowerCase();
+  if (!s) return [];
+  const exact = B.findIndex((b) => b.name.toLowerCase() === s || b.short.toLowerCase() === s);
+  if (exact >= 0) return [exact];
+  const loose = s.replace(/\b(building|bldg|hall|room)s?\b/g, ' ');
+  for (const q of [s, loose]) {
+    const hit = B.map((b, i) => (matches(q, b.name) || matches(q, b.short)) ? i : -1).filter((i) => i >= 0);
+    if (hit.length) return hit;
+  }
+  return [];
+};
+
+// ---- free / busy for one room
+const status = (bi, room, day, t) => {
+  const bit = 1 << day;
+  const blocks = byBuilding[bi].filter((m) => m[1] === room && (m[2] & bit)).sort((a, b) => a[3] - b[3]);
+  const now = blocks.filter((m) => m[3] <= t && t < m[4]);
+  if (now.length) {
+    let end = Math.max(...now.map((m) => m[4]));
+    for (const m of blocks) if (m[3] <= end && m[4] > end) end = m[4];   // back-to-back classes
+    return { free: false, until: end, course: T.courses[now[0][5]] };
+  }
+  const next = blocks.find((m) => m[3] > t);
+  return { free: true, until: next ? next[3] : null };
+};
+const freeText = (s, t) => s.until == null ? 'Free for the rest of the day' : 'Free for the next ' + dur(s.until - t) + ', until ' + fmt(s.until);
+
+// ---- state (recent buildings remembered in this browser only)
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const byShort = (s) => B.findIndex((b) => b.short === s);
+let recent = store.get('fr-recent', ['Soc Sci 1', 'Soc Sci 2']).map(byShort).filter((i) => i >= 0);
+if (!recent.length) recent = [0];
+const nowState = () => { const d = new Date(); return { day: (d.getDay() + 6) % 7, t: d.getHours() * 60 + d.getMinutes() }; };
+let S = Object.assign({ b: recent[0], area: null }, nowState());
+
+$('building-options').innerHTML = B.map((b) => '<option value="' + esc(b.name) + '"></option>').join('');
+
+function pickBuilding(i, keepText) {
+  S.b = i; S.area = null;
+  recent = [i, ...recent.filter((x) => x !== i)].slice(0, 4);
+  store.set('fr-recent', recent.map((x) => B[x].short));
+  if (!keepText) $('building').value = B[i].name;
+  render();
+}
+
+function render() {
+  const b = B[S.b], day = S.day, t = S.t;
+  if (document.activeElement !== $('building')) $('building').value = b.name;
+  if (document.activeElement !== $('time')) $('time').value = fmt(t);
+  $('day').value = DAYS[day];
+
+  $('chips').innerHTML = recent.map((i) => '<button type="button" class="chip" data-b="' + i + '" aria-pressed="' + (i === S.b) + '">' + esc(B[i].name) + '</button>').join('');
+
+  $('title').textContent = b.name + ' · ' + DAYS[day] + ' ' + fmt(t);
+  const note = $('termnote');
+  if (today < T.start) { note.hidden = false; note.textContent = T.name + ' starts ' + longDate(T.start) + '. Showing its regular weekly schedule.'; }
+  else if (today > T.end) { note.hidden = false; note.textContent = T.name + ' ended ' + longDate(T.end) + '. Showing its regular weekly schedule until the next quarter is added.'; }
+  else note.hidden = true;
+
+  const rows = b.rooms.map((room, ri) => Object.assign({ room }, status(S.b, ri, day, t)));
+  const free = rows.filter((r) => r.free).sort((x, y) => (y.until ?? 1e9) - (x.until ?? 1e9) || (x.room < y.room ? -1 : 1));
+  const busy = rows.filter((r) => !r.free).sort((x, y) => x.until - y.until);
+  $('freehead').textContent = 'Free · ' + free.length;
+  $('busyhead').textContent = 'In use · ' + busy.length;
+  $('free').innerHTML = free.length
+    ? free.map((r) => '<div class="r"><div class="num">' + esc(r.room) + '</div><span class="main">' + (r.until == null ? 'Rest of the day' : esc(freeText(r, t))) + '</span></div>').join('')
+    : '<p class="empty">No free rooms in ' + esc(b.name) + ' at this time.</p>';
+  $('busy').innerHTML = busy.length
+    ? busy.map((r) => '<div class="r"><div class="num">' + esc(r.room) + '</div><span class="main">' + esc(r.course) + '</span><span class="side">Free at ' + fmt(r.until) + '</span></div>').join('')
+    : '<p class="empty">Nothing is in session here right now.</p>';
+
+  const area = S.area || b.areas[0] || 'socsci';
+  $('area').value = area;
+  const near = [];
+  B.forEach((nb, bi) => {
+    if (bi === S.b || !nb.areas.includes(area)) return;
+    nb.rooms.forEach((room, ri) => { const s = status(bi, ri, day, t); if (s.free) near.push({ bi, room, s }); });
+  });
+  near.sort((x, y) => (y.s.until ?? 1e9) - (x.s.until ?? 1e9));
+  $('near').innerHTML = near.length
+    ? near.slice(0, 10).map((n) => '<div class="n"><button type="button" data-b="' + n.bi + '"><b>' + esc(B[n.bi].name) + ' ' + esc(n.room) + '</b><span>' + esc(freeText(n.s, t)) + '</span></button></div>').join('')
+      + (near.length > 10 ? '<p class="empty">and ' + (near.length - 10) + ' more nearby.</p>' : '')
+    : '<p class="empty">No free classrooms on the schedule near ' + esc(AREA_NAMES[area] || area) + ' at this time.</p>';
+
+  $('source').textContent = 'Schedule: ' + T.name + ' (' + longDate(T.start) + ' – ' + longDate(T.end) + '), from the UCSC class search. Updated ' + D.built.slice(0, 10) + '.';
+}
+
+// ---- events
+$('building').addEventListener('input', (e) => {
+  const hits = find(e.target.value);
+  const also = $('also');
+  if (hits.length) {
+    if (hits[0] !== S.b) pickBuilding(hits[0], true);
+    also.hidden = hits.length < 2;
+    also.innerHTML = hits.length > 1 ? 'Also: ' + hits.slice(1, 6).map((i) => '<button type="button" data-b="' + i + '">' + esc(B[i].name) + '</button>').join('') : '';
+  } else also.hidden = true;
+});
+$('building').addEventListener('blur', () => { $('building').value = B[S.b].name; });
+$('building').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-b]');
+  if (!btn) return;
+  $('also').hidden = true;
+  pickBuilding(+btn.dataset.b);
+  if (btn.closest('#near')) $('title').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('day').addEventListener('change', (e) => { S.day = DAYS.indexOf(e.target.value); render(); });
+$('time').addEventListener('input', (e) => { const t = parseTime(e.target.value); if (t != null) { S.t = t; render(); } });
+$('time').addEventListener('blur', () => { $('time').value = fmt(S.t); });
+$('time').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.target.blur(); });
+$('now').addEventListener('click', () => { Object.assign(S, nowState()); render(); });
+$('area').addEventListener('change', (e) => { S.area = e.target.value; render(); });
+
+render();
+}
+}
+</script>
+</body>
+</html>

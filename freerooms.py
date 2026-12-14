@@ -19,7 +19,7 @@ left off. `crawl --refresh` wipes that term and downloads it again.
 Requires: pip install requests beautifulsoup4
 """
 import argparse, base64, datetime as dt, re, sqlite3, sys, time
-from urllib.parse import urljoin, urlparse, parse_qs
+from urllib.parse import urljoin, urlparse, parse_qs, unquote
 
 BASE = "https://pisa.ucsc.edu/cs9/prd/sr9_2013/index.php"
 DB_PATH = "freerooms.db"
@@ -135,6 +135,8 @@ def class_nbr_from_url(url):
     """class_data is base64 of a PHP-serialized array holding :STRM and :CLASS_NBR."""
     try:
         raw = parse_qs(urlparse(url).query)["class_data"][0]
+        while "%" in raw:                      # some links encode the "=" twice (%253D)
+            raw = unquote(raw)
         decoded = base64.b64decode(raw + "==").decode("utf-8", "ignore")
         m = re.search(r'CLASS_NBR";s:\d+:"(\d+)"', decoded)
         return m.group(1) if m else None
