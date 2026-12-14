@@ -16,7 +16,7 @@ import argparse, datetime as dt, json, os, re, sqlite3, sys
 DAY_BIT = {"M": 1, "Tu": 2, "W": 4, "Th": 8, "F": 16, "Sa": 32, "Su": 64}
 
 # Not classrooms: sports facilities, placeholders, off-campus sites
-SKIP = re.compile(r"Pool|Gym|Court|Tennis|OPERS|TBD|Silicon ?Valley", re.I)
+SKIP = re.compile(r"Pool|Gym|Court|Tennis|OPERS|TBD|Silicon ?Valley|^Harbor", re.I)   # Harbor = sailing classes
 
 # PISA's abbreviated building names -> names people actually say
 NAMES = {
@@ -42,20 +42,32 @@ NAMES = {
     "TA 2nd Stage": "Theater Arts Second Stage", "TA Exp Theater": "Theater Arts Experimental Theater",
 }
 
-# Which "I'm near" areas each building belongs to. A building can be in several
-# (Classroom Unit is between Science Hill and Cowell). The first area listed for a
-# building is its home area. Buildings with no area still show up in search, just
-# not under "Free nearby".
+# "I'm near" areas. Each entry: (area, buildings that live there, buildings that
+# are close enough to count as nearby). A building's first home area is the one the
+# page starts on when you search for it. Prefixes match PISA's short names.
+# Sources: UCSC campus map, college pages (Nine/Lewis sit next to Social Sciences 1
+# and 2), the paired college dining halls (Cowell/Stevenson, Crown/Merrill,
+# Porter/Kresge, Rachel Carson/Oakes, Nine/Lewis), and Communications sitting
+# next to Baskin Engineering and Engineering 2.
+ARTS = ["Elena Baskin", "Digital Arts", "Music Center", "TA ", "Media Theater", "Gamelan"]
 AREAS = [
-    ("socsci", ["Soc Sci"]),
-    ("science", ["Thim", "PhysSciences", "ISB", "Earth&Marine", "Nat Sci", "N. Sci", "Sci & Engr",
-                 "ClassroomUnit", "BiomedSci"]),
-    ("engineering", ["J Baskin", "J Bask", "Engineer 2", "BiomedSci"]),
-    ("cowell", ["Cowell", "ClassroomUnit"]), ("stevenson", ["Steven"]), ("crown", ["Crown"]),
-    ("merrill", ["Merrill"]), ("porter", ["Porter"]), ("kresge", ["Kresge"]),
-    ("oakes", ["Oakes"]), ("carson", ["R Carson"]),
-    ("arts", ["Elena Baskin", "Digital Arts", "Music Center", "TA ", "Media Theater", "Gamelan"]),
-    ("central", ["McHenry", "Humanities", "Humn", "Hum & Soc"]),
+    ("socsci",      ["Soc Sci"], []),
+    ("nine",        [], ["Soc Sci"]),
+    ("jrl",         [], ["Soc Sci"]),
+    ("science",     ["Thim", "PhysSciences", "ISB", "Earth&Marine", "Nat Sci", "N. Sci", "Sci & Engr"],
+                    ["ClassroomUnit", "BiomedSci", "Commun Bldg"]),
+    ("engineering", ["J Baskin", "J Bask", "Engineer 2", "Commun Bldg", "BiomedSci"], []),
+    ("central",     ["McHenry", "Humanities", "Humn", "Hum & Soc"], []),
+    ("cowell",      ["Cowell", "ClassroomUnit"], ["Steven"]),
+    ("stevenson",   ["Steven"], ["Cowell"]),
+    ("crown",       ["Crown"], ["Merrill"]),
+    ("merrill",     ["Merrill"], ["Crown"]),
+    ("porter",      ["Porter"], ["Kresge"] + ARTS),
+    ("kresge",      ["Kresge"], ["Porter"]),
+    ("arts",        ARTS, ["Porter"]),
+    ("oakes",       ["Oakes"], ["R Carson"]),
+    ("carson",      ["R Carson"], ["Oakes"]),
+    ("coastal",     ["CoastBio", "Ocean Health"], []),
 ]
 
 ROOM_RE = re.compile(r"^(.*?)\s+((?:[A-Z]?\d{2,4}[A-Z]?))(\s.*)?$")
@@ -77,7 +89,10 @@ def display_name(short):
 
 
 def areas_of(short):
-    return [area for area, prefixes in AREAS if any(short.startswith(p) for p in prefixes)]
+    hit = lambda prefixes: any(short.startswith(p) for p in prefixes)
+    home = [a for a, own, _ in AREAS if hit(own)]
+    near = [a for a, own, close in AREAS if hit(close) and a not in home]
+    return home + near
 
 
 def course_label(course, nbr):
