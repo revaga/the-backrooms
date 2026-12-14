@@ -1,5 +1,9 @@
 # Publishes the site/ folder to GitHub Pages every time you push to main.
 # One-time setup: repo Settings > Pages > Build and deployment > Source: "GitHub Actions".
+#
+# Upload and deploy are separate jobs on purpose: when deploy-pages runs in the
+# same job right after the upload, it can look for the artifact before GitHub has
+# registered it and fail with 'No artifacts named "github-pages" were found'.
 name: Deploy site to GitHub Pages
 
 on:
@@ -18,16 +22,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
